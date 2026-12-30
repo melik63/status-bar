@@ -160,14 +160,16 @@ namespace StatusBar
     class TaskBlock : Block
     {
         readonly TaskList tasks;
+        readonly MeetingService meetings;
         readonly Action open;
         readonly PartRing ring = new PartRing(22, 3.5);
         readonly TextBlock sign = new TextBlock { Text = "\uE73E", FontFamily = new FontFamily("Segoe Fluent Icons"), FontSize = 9, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         readonly Grid grid = new Grid { VerticalAlignment = VerticalAlignment.Center };
 
-        public TaskBlock(TaskList list, Action click)
+        public TaskBlock(TaskList list, MeetingService service, Action click)
         {
             tasks = list;
+            meetings = service;
             open = click;
             sign.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
             grid.Children.Add(ring);
@@ -176,7 +178,14 @@ namespace StatusBar
 
         public override FrameworkElement View { get { return grid; } }
         public override bool Enabled { get { return Settings.Current.ShowTasks; } }
-        public override string Hint { get { return TaskText.Summary(tasks.Get(TaskList.Today), PlanClock.Now); } }
+        public override string Hint
+        {
+            get
+            {
+                var next = meetings.On(TaskList.Today).FirstOrDefault(m => !m.AllDay && !m.IsOver);
+                return TaskText.Summary(tasks.Get(TaskList.Today), PlanClock.Now) + (next == null ? "" : "\nВстреча: " + next.Name + ", " + next.Time);
+            }
+        }
 
         public override bool Click()
         {
@@ -188,7 +197,11 @@ namespace StatusBar
         {
             var now = PlanClock.Now;
             var green = TaskText.Green(Theme.SystemLight);
-            ring.Set(tasks.Get(now.Date).Select(t => TaskList.State(t, now.Date, now)).Select(s => s == TaskState.Done ? green : s == TaskState.Missed ? TaskText.Red : (Color?)null).ToArray());
+            var parts = tasks.Get(now.Date).Select(t => new { Time = t.Until < 0 ? int.MaxValue : t.Until, State = TaskList.State(t, now.Date, now) });
+            // A meeting turns green by itself when it is over.
+            if (Settings.Current.MeetingsInRing)
+                parts = parts.Concat(meetings.On(now.Date).Where(m => !m.AllDay).Select(m => new { Time = (int)(m.To - now.Date).TotalMinutes, State = m.IsOver ? TaskState.Done : TaskState.Waiting })).OrderBy(p => p.Time);
+            ring.Set(parts.Select(p => p.State).Select(s => s == TaskState.Done ? green : s == TaskState.Missed ? TaskText.Red : (Color?)null).ToArray());
         }
     }
 
@@ -204,9 +217,9 @@ namespace StatusBar
 
         public event Action<Bar> Clicked, MenuRequested, TasksClicked;
 
-        public Bar(IntPtr taskbar, WeatherService weather, WorkTracker work, RestTracker rest, TaskList tasks)
+        public Bar(IntPtr taskbar, WeatherService weather, WorkTracker work, RestTracker rest, TaskList tasks, MeetingService meetings)
         {
-            blocks = new List<Block> { new CityBlock(weather), new WorkBlock(work), new RestBlock(rest), new TaskBlock(tasks, () => TasksClicked(this)) };
+            blocks = new List<Block> { new CityBlock(weather), new WorkBlock(work), new RestBlock(rest), new TaskBlock(tasks, meetings, () => TasksClicked(this)) };
             this.taskbar = taskbar;
             Title = "status-bar";
             WindowStyle = WindowStyle.None;

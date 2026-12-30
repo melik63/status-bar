@@ -158,6 +158,57 @@
     </Setter>
   </Style>
 
+  <Style TargetType="PasswordBox">
+    <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+    <Setter Property="CaretBrush" Value="{DynamicResource Text}"/>
+    <Setter Property="SelectionBrush" Value="{DynamicResource Accent}"/>
+    <Setter Property="Height" Value="32"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="PasswordBox">
+          <Border CornerRadius="4" Background="{DynamicResource Control}" BorderBrush="{DynamicResource ControlBorder}" BorderThickness="1">
+            <Grid>
+              <ScrollViewer x:Name="PART_ContentHost" Margin="10,0" VerticalAlignment="Center"/>
+              <Border x:Name="Line" Height="1" VerticalAlignment="Bottom" Margin="1,0" Background="{DynamicResource ControlStrong}"/>
+            </Grid>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+              <Setter TargetName="Line" Property="Height" Value="2"/>
+              <Setter TargetName="Line" Property="Background" Value="{DynamicResource Accent}"/>
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <Style x:Key="Memo" TargetType="TextBox">
+    <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+    <Setter Property="CaretBrush" Value="{DynamicResource Text}"/>
+    <Setter Property="SelectionBrush" Value="{DynamicResource Accent}"/>
+    <Setter Property="AcceptsReturn" Value="True"/>
+    <Setter Property="TextWrapping" Value="Wrap"/>
+    <Setter Property="MinHeight" Value="84"/>
+    <Setter Property="MaxHeight" Value="220"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="TextBox">
+          <Border x:Name="Box" CornerRadius="4" Background="{DynamicResource Control}" BorderBrush="{DynamicResource ControlBorder}" BorderThickness="1">
+            <Grid>
+              <ScrollViewer x:Name="PART_ContentHost" Margin="10,7,4,7" VerticalScrollBarVisibility="Auto"/>
+              <TextBlock x:Name="Placeholder" Text="{TemplateBinding Tag}" Margin="12,7" IsHitTestVisible="False" Visibility="Collapsed" Foreground="{DynamicResource TextSecondary}"/>
+            </Grid>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="Text" Value=""><Setter TargetName="Placeholder" Property="Visibility" Value="Visible"/></Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
   <Style TargetType="ComboBoxItem">
     <Setter Property="Foreground" Value="{DynamicResource Text}"/>
     <Setter Property="FocusVisualStyle" Value="{x:Null}"/>

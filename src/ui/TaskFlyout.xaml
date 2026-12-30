@@ -11,7 +11,12 @@
         <Button x:Name="Back" DockPanel.Dock="Right" Width="32" Height="32" Padding="0" Background="Transparent" BorderThickness="0" AutomationProperties.Name="Предыдущий день" ToolTip="Предыдущий день"><TextBlock Text="&#xE76B;" FontFamily="Segoe Fluent Icons" FontSize="12"/></Button>
         <StackPanel VerticalAlignment="Center"><TextBlock x:Name="Title" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="Count" Style="{DynamicResource Hint}" Margin="0,2,0,0"/></StackPanel>
       </DockPanel>
-      <ScrollViewer MaxHeight="420" VerticalScrollBarVisibility="Auto" Focusable="False" Margin="-8,10,-8,0"><StackPanel x:Name="List"/></ScrollViewer>
+      <ScrollViewer MaxHeight="420" VerticalScrollBarVisibility="Auto" Focusable="False" Margin="-8,10,-8,0">
+        <StackPanel>
+          <StackPanel x:Name="Meetings" Margin="0,0,0,6"/>
+          <StackPanel x:Name="List"/>
+        </StackPanel>
+      </ScrollViewer>
       <DockPanel x:Name="New" Margin="0,12,0,0">
         <Button x:Name="Add" DockPanel.Dock="Right" Width="32" Height="32" Padding="0" Margin="8,0,0,0" AutomationProperties.Name="Добавить задачу" ToolTip="Добавить"><TextBlock Text="&#xE710;" FontFamily="Segoe Fluent Icons"/></Button>
         <TextBox x:Name="NewUntil" DockPanel.Dock="Right" Width="68" MaxLength="5" Margin="8,0,0,0" Tag="до" AutomationProperties.Name="Сделать до"/>

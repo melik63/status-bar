@@ -76,6 +76,8 @@ namespace StatusBar
         // A silent Windows notification: NotifyIcon.ShowBalloonTip always plays a sound.
         public static void Balloon(System.Windows.Forms.NotifyIcon icon, string title, string text)
         {
+            if (title.Length > 63) title = title.Substring(0, 62) + "…";
+            if (text.Length > 255) text = text.Substring(0, 254) + "…";
             const BindingFlags Hidden = BindingFlags.Instance | BindingFlags.NonPublic;
             var type = typeof(System.Windows.Forms.NotifyIcon);
             var data = new NotifyIconData { Size = Marshal.SizeOf(typeof(NotifyIconData)), Flags = 0x10, Title = title, Text = text, InfoFlags = 0x04 | 0x10 }; // NIF_INFO; NIIF_USER, NIIF_NOSOUND

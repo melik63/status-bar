@@ -92,6 +92,11 @@ namespace StatusBar
         [DataMember] public double RestHours; // a rest that lets a new working day begin
         [DataMember] public bool ShowTasks;
         [DataMember] public bool CityPlan; // tasks and breaks by the clock of the city
+        [DataMember] public List<CalendarAccount> Calendars;
+        [DataMember] public bool MeetingRemind;
+        [DataMember] public int MeetingMinutes;
+        [DataMember] public bool MeetingSound;
+        [DataMember] public bool MeetingsInRing;
         [DataMember] public bool ShowRest;
         [DataMember] public int RestEvery;  // minutes at the PC before a rest
         [DataMember] public int RestLength; // minutes
@@ -101,7 +106,7 @@ namespace StatusBar
         [DataMember] public List<DayOfWeek> WorkWeek;
         [DataMember] public List<FixedBreak> Breaks;
 
-        public const int MinWeatherMinutes = 5, MaxWeatherMinutes = 1440, MinRestEvery = 1, MaxRestEvery = 480, MinRestLength = 1, MaxRestLength = 120;
+        public const int MinWeatherMinutes = 5, MaxWeatherMinutes = 1440, MinRestEvery = 1, MaxRestEvery = 480, MinRestLength = 1, MaxRestLength = 120, MinMeetingMinutes = 0, MaxMeetingMinutes = 120;
         public const double MinWorkHours = 0.5, MaxWorkHours = 24, MinRestHours = 1, MaxRestHours = 24;
 
         public static Settings Current = new Settings();
@@ -124,6 +129,9 @@ namespace StatusBar
             WorkHours = 9;
             RestHours = 5;
             ShowTasks = true;
+            Calendars = new List<CalendarAccount>();
+            MeetingRemind = MeetingSound = true;
+            MeetingMinutes = 10;
             ShowRest = true;
             RestEvery = 55;
             RestLength = 5;
@@ -139,6 +147,7 @@ namespace StatusBar
             Current.WeatherMinutes = Math.Max(MinWeatherMinutes, Math.Min(MaxWeatherMinutes, Current.WeatherMinutes));
             Current.WorkHours = Math.Max(MinWorkHours, Math.Min(MaxWorkHours, Current.WorkHours));
             Current.RestHours = Math.Max(MinRestHours, Math.Min(MaxRestHours, Current.RestHours));
+            Current.MeetingMinutes = Math.Max(MinMeetingMinutes, Math.Min(MaxMeetingMinutes, Current.MeetingMinutes));
             Current.RestEvery = Math.Max(MinRestEvery, Math.Min(MaxRestEvery, Current.RestEvery));
             Current.RestLength = Math.Max(MinRestLength, Math.Min(MaxRestLength, Current.RestLength));
         }

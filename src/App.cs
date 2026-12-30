@@ -25,6 +25,7 @@ namespace StatusBar
         readonly WorkTracker work = new WorkTracker();
         readonly TaskList tasks = new TaskList();
         TaskFlyout taskFlyout;
+        Action onBalloon;
         RestTracker rest;
         bool restShown;
         readonly DispatcherTimer timer = new DispatcherTimer(DispatcherPriority.Normal) { Interval = TimeSpan.FromMilliseconds(200) };
@@ -36,10 +37,12 @@ namespace StatusBar
         HwndSource menuOwner;
 
         public static BitmapFrame Icon { get; private set; }
+        public static readonly MeetingService Meetings = new MeetingService();
 
         [STAThread]
-        static void Main()
+        static void Main(string[] arguments)
         {
+            if (arguments.Contains("/forget")) { Secret.DeleteAll(); return; } // the uninstaller removes the passwords
             bool first;
             using (new Mutex(true, @"Local\status-bar", out first))
             using (var signal = new EventWaitHandle(false, EventResetMode.AutoReset, OpenEvent))
@@ -65,6 +68,7 @@ namespace StatusBar
             weather.LoadCache();
             work.Start();
             tasks.Load();
+            Meetings.Start();
             rest = new RestTracker(work);
             restShown = Settings.Current.ShowRest;
 
@@ -72,7 +76,7 @@ namespace StatusBar
             menuOwner = new HwndSource(new HwndSourceParameters("status-bar-menu") { Width = 0, Height = 0, WindowStyle = unchecked((int)0x80000000), ExtendedWindowStyle = Native.WS_EX_TOOLWINDOW });
             menuOwner.AddHook(OnMessage);
             flyout = new Flyout(weather, work, rest);
-            taskFlyout = new TaskFlyout(tasks);
+            taskFlyout = new TaskFlyout(tasks, Meetings);
             menu = new ContextMenu { Placement = PlacementMode.MousePoint };
             menu.Items.Add(Item("План задач", () => PlanWindow.Open(tasks)));
             menu.Items.Add(Item("Настройки", SettingsWindow.Open));
@@ -86,13 +90,14 @@ namespace StatusBar
                 if (e.Button == Forms.MouseButtons.Left) { Native.Point p; Native.GetCursorPos(out p); flyout.Toggle(p.X - 202); }
             };
             tray.Visible = true;
-            tray.BalloonTipClicked += (s, e) => { if (rest.Due != null) rest.Begin(); };
+            tray.BalloonTipClicked += (s, e) => { if (onBalloon != null) onBalloon(); };
             rest.Came += due => { if (Settings.Current.RestSound) SystemSounds.Asterisk.Play(); if (Settings.Current.RestNotify) Notify(due); };
             rest.Ignored += due => { if (Settings.Current.RestRemind) Notify(due); };
+            Meetings.Soon += Notify;
             rest.Ended += () =>
             {
                 if (Settings.Current.RestSound) SystemSounds.Asterisk.Play();
-                if (Settings.Current.RestNotify) Native.Balloon(tray, "Отдых закончен", "Отсчёт работы пошёл.");
+                if (Settings.Current.RestNotify) { onBalloon = null; Native.Balloon(tray, "Отдых закончен", "Отсчёт работы пошёл."); }
             };
 
             Settings.Changed += weather.SettingsChanged;
@@ -112,7 +117,7 @@ namespace StatusBar
             watcher.Start();
             onForeground = (h, ev, w, o, c, t, ms) => { foreach (var bar in bars.Values) bar.KeepAbove(); };
             hook = Native.SetWinEventHook(3, 3, IntPtr.Zero, onForeground, 0, 0, 0); // EVENT_SYSTEM_FOREGROUND
-            timer.Tick += (s, e) => { work.Update(); rest.Update(); tasks.Update(); weather.Update(); Refresh(); flyout.Update(); taskFlyout.Update(); };
+            timer.Tick += (s, e) => { work.Update(); rest.Update(); tasks.Update(); Meetings.Update(); weather.Update(); Refresh(); flyout.Update(); taskFlyout.Update(); };
             timer.Start();
             new Thread(() => { while (signal.WaitOne()) Dispatcher.BeginInvoke((Action)SettingsWindow.Open); }) { IsBackground = true }.Start();
 
@@ -121,7 +126,21 @@ namespace StatusBar
             Run();
         }
 
-        void Notify(RestDue due) { Native.Balloon(tray, RestText.Title(due), "Отдохните " + WorkText.Duration(TimeSpan.FromMinutes(due.Minutes)) + ". Нажмите, чтобы начать отдых."); }
+        void Notify(Meeting meeting)
+        {
+            if (Settings.Current.MeetingSound) SystemSounds.Asterisk.Play();
+            string link = meeting.Link ?? meeting.Site;
+            onBalloon = () => Ui.Go(link);
+            int minutes = (int)Math.Ceiling((meeting.Start - DateTime.UtcNow).TotalMinutes);
+            Native.Balloon(tray, meeting.Name, (minutes > 0 ? "Через " + minutes + " мин, " : "Сейчас, ") + meeting.Time + (string.IsNullOrWhiteSpace(meeting.Place) || meeting.Place.Trim() == meeting.Link ? "" : "\n" + meeting.Place.Trim())
+                + (meeting.Link == null ? "" : "\nНажмите, чтобы подключиться."));
+        }
+
+        void Notify(RestDue due)
+        {
+            onBalloon = () => { if (rest.Due != null) rest.Begin(); };
+            Native.Balloon(tray, RestText.Title(due), "Отдохните " + WorkText.Duration(TimeSpan.FromMinutes(due.Minutes)) + ". Нажмите, чтобы начать отдых.");
+        }
 
         static System.IO.Stream Resource(string name) { return Assembly.GetExecutingAssembly().GetManifestResourceStream(name); }
 
@@ -169,7 +188,7 @@ namespace StatusBar
                 Bar bar;
                 if (!bars.TryGetValue(taskbar, out bar))
                 {
-                    bars[taskbar] = bar = new Bar(taskbar, weather, work, rest, tasks);
+                    bars[taskbar] = bar = new Bar(taskbar, weather, work, rest, tasks, Meetings);
                     bar.Clicked += b => flyout.Toggle(b.Bounds.Left - 12);
                     bar.TasksClicked += b => taskFlyout.Toggle(b.Bounds.Left - 12);
                     bar.MenuRequested += b => ShowMenu();

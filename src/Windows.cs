@@ -96,6 +96,11 @@ namespace StatusBar
             Toggle("ShowWeather", s.ShowWeather, v => s.ShowWeather = v);
             Toggle("ShowWork", s.ShowWork, v => s.ShowWork = v);
             Toggle("ShowTasks", s.ShowTasks, v => s.ShowTasks = v);
+            Toggle("MeetingRemind", s.MeetingRemind, v => s.MeetingRemind = v);
+            Toggle("MeetingSound", s.MeetingSound, v => s.MeetingSound = v);
+            Toggle("MeetingsInRing", s.MeetingsInRing, v => s.MeetingsInRing = v);
+            Number("MeetingMinutes", Settings.MinMeetingMinutes, Settings.MaxMeetingMinutes, s.MeetingMinutes, false, v => s.MeetingMinutes = (int)v);
+            ShowCalendars();
             Toggle("ShowRest", s.ShowRest, v => s.ShowRest = v);
             Toggle("RestRemind", s.RestRemind, v => s.RestRemind = v);
             Toggle("RestNotify", s.RestNotify, v => s.RestNotify = v);
@@ -151,6 +156,81 @@ namespace StatusBar
         }
 
         void Number(string name, double min, double max, double value, bool fraction, Action<double> set) { Number(Find<TextBox>(name), min, max, value, fraction, set); }
+
+        // The password stays only in its field until the connection, then in the Windows Credential Manager.
+        void ShowCalendars()
+        {
+            var service = Find<ComboBox>("CalendarService");
+            var address = Find<TextBox>("CalendarAddress");
+            var user = Find<TextBox>("CalendarUser");
+            var password = Find<PasswordBox>("CalendarPassword");
+            var info = Find<TextBlock>("CalendarInfo");
+            foreach (var item in CalendarService.All) service.Items.Add(new ComboBoxItem { Content = item.Title, Tag = item });
+            Func<CalendarService> chosen = () => (CalendarService)((ComboBoxItem)service.SelectedItem).Tag;
+            service.SelectionChanged += (s, e) =>
+            {
+                bool link = chosen().Kind == CalendarKind.Link;
+                address.Visibility = chosen().Server == null ? Visibility.Visible : Visibility.Collapsed;
+                address.Tag = link ? "Ссылка на календарь" : chosen().Kind == CalendarKind.Zimbra ? "Адрес веб-почты" : "Адрес сервера";
+                user.Visibility = Find<Grid>("CalendarPasswordBox").Visibility = link ? Visibility.Collapsed : Visibility.Visible;
+                Find<TextBlock>("CalendarHint").Text = chosen().Hint;
+                info.Visibility = Visibility.Collapsed;
+            };
+            service.SelectedIndex = 0;
+            password.PasswordChanged += (s, e) => Find<TextBlock>("CalendarPasswordHint").Visibility = password.Password == "" ? Visibility.Visible : Visibility.Collapsed;
+
+            var list = Find<StackPanel>("Calendars");
+            var states = new Dictionary<CalendarAccount, TextBlock>();
+            Action show = null;
+            show = () =>
+            {
+                list.Children.Clear();
+                states.Clear();
+                foreach (var item in Settings.Current.Calendars)
+                {
+                    var account = item;
+                    var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 10, 0, 10) };
+                    text.Children.Add(new TextBlock { Text = account.Title, TextTrimming = TextTrimming.CharacterEllipsis });
+                    var state = new TextBlock();
+                    state.SetResourceReference(FrameworkElement.StyleProperty, "Hint");
+                    text.Children.Add(state);
+                    states[account] = state;
+                    var remove = new Button { Content = "Отключить", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0) };
+                    remove.Click += (s, e) => { App.Meetings.Disconnect(account); show(); };
+                    var card = new Border { Child = Ui.Row(text, remove) };
+                    card.SetResourceReference(FrameworkElement.StyleProperty, "CardBox");
+                    list.Children.Add(card);
+                }
+            };
+            Action refresh = () => { foreach (var state in states) state.Value.Text = App.Meetings.Status(state.Key); };
+            show();
+            refresh();
+            var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+            timer.Tick += (s, e) => refresh();
+            timer.Start();
+            window.Closed += (s, e) => { timer.Stop(); password.Clear(); };
+
+            Action connect = () =>
+            {
+                bool link = chosen().Kind == CalendarKind.Link;
+                var uri = MeetingService.Address(chosen().Server ?? address.Text);
+                string problem = uri == null ? (link ? "Вставьте ссылку на календарь, она начинается с https://" : "Введите адрес, например mail.company.ru") : !link && (user.Text.Trim() == "" || password.Password == "") ? "Введите логин и пароль" : null;
+                if (problem == null)
+                {
+                    try { App.Meetings.Connect(chosen(), uri, link ? "link" : user.Text.Trim(), link ? uri.AbsoluteUri : password.Password); }
+                    catch (System.ComponentModel.Win32Exception e) { Log.Error("Credential Manager", e); problem = "Windows не сохранила пароль: " + e.Message; }
+                }
+                info.Text = problem ?? "";
+                info.Visibility = problem == null ? Visibility.Collapsed : Visibility.Visible;
+                if (problem != null) return;
+                password.Clear();
+                address.Text = user.Text = "";
+                show();
+                refresh();
+            };
+            Find<Button>("CalendarConnect").Click += (s, e) => connect();
+            password.KeyDown += (s, e) => { if (e.Key == Key.Enter) connect(); };
+        }
 
         // Saved as soon as the number is valid; a wrong one is replaced with the last valid number on leaving the field.
         static void Number(TextBox box, double min, double max, double value, bool fraction, Action<double> set)

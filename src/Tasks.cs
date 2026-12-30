@@ -13,6 +13,10 @@ namespace StatusBar
     {
         [DataMember] public string Id = Guid.NewGuid().ToString("N");
         [DataMember] public string Name = "";
+        [DataMember] public string Text; // the description
+
+        public const int MaxText = 4000;
+
         [DataMember] public int Until = -1; // minutes after midnight; -1: any time of the day
         [DataMember] public string Zone;    // Until, Days and Date belong to it
         [DataMember] public List<DayOfWeek> Days = new List<DayOfWeek>();
@@ -63,6 +67,7 @@ namespace StatusBar
     {
         [DataMember] public string Id;
         [DataMember] public string Name;
+        [DataMember] public string Text;
         [DataMember] public int Until;
         [DataMember] public bool Done;
     }
@@ -112,7 +117,7 @@ namespace StatusBar
 
         List<DayTask> Build(DateTime date)
         {
-            return data.Plan.Select(p => new { Task = p, Until = p.LimitOn(date) }).Where(p => p.Until != null).Select(p => new DayTask { Id = p.Task.Id, Name = p.Task.Name.Trim(), Until = p.Until.Value, Done = WasDone(p.Task, date) })
+            return data.Plan.Select(p => new { Task = p, Until = p.LimitOn(date) }).Where(p => p.Until != null).Select(p => new DayTask { Id = p.Task.Id, Name = p.Task.Name.Trim(), Text = p.Task.Text, Until = p.Until.Value, Done = WasDone(p.Task, date) })
                 .OrderBy(t => t.Until < 0 ? int.MaxValue : t.Until).ToList();
         }
 
@@ -165,6 +170,15 @@ namespace StatusBar
         {
             task.Done = done;
             Version++;
+            Save();
+        }
+
+        // Does not change Version: the window where the text is being typed must not be redrawn.
+        public void SetText(string id, string text)
+        {
+            var today = data.Days.FirstOrDefault(d => d.Date == Today);
+            foreach (var task in data.Plan.Where(p => p.Id == id)) task.Text = text;
+            if (today != null) foreach (var task in today.Items.Where(t => t.Id == id)) task.Text = text;
             Save();
         }
 

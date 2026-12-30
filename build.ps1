@@ -22,7 +22,7 @@ using System.Reflection;
 "@ | Out-File $info -Encoding utf8
 
 $refs = 'WindowsBase', 'PresentationCore', 'PresentationFramework', 'UIAutomationClient', 'UIAutomationTypes' | ForEach-Object { "/r:$fw\WPF\$_.dll" }
-$refs += 'System.Xaml', 'System.Drawing', 'System.Windows.Forms', 'System.Runtime.Serialization', 'System.Xml' | ForEach-Object { "/r:$fw\$_.dll" }
+$refs += 'System.Xaml', 'System.Drawing', 'System.Windows.Forms', 'System.Runtime.Serialization', 'System.Xml', 'System.Xml.Linq', 'System.Web.Extensions' | ForEach-Object { "/r:$fw\$_.dll" }
 $res = Get-ChildItem "$src\ui\*.xaml" | ForEach-Object { "/resource:$($_.FullName),$($_.Name)" }
 $code = Get-ChildItem "$src\*.cs" | ForEach-Object { $_.FullName }
 

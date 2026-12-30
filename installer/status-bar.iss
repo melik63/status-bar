@@ -34,8 +34,8 @@ ru.Autostart=Запускать автоматически при входе в 
 en.Autostart=Start automatically when I sign in to Windows
 ru.StillRunning=Не удалось закрыть status-bar. Завершите программу через значок в трее и повторите.
 en.StillRunning=Could not close status-bar. Exit it from the tray icon and try again.
-ru.DeleteData=Удалить также настройки, историю времени за ПК и задачи?%n%nЕсли оставить, они вернутся после повторной установки.
-en.DeleteData=Delete the settings, PC time history and tasks too?%n%nIf you keep them, they will be back after you install the program again.
+ru.DeleteData=Удалить также настройки, историю времени за ПК, задачи и пароли календарей?%n%nЕсли оставить, они вернутся после повторной установки.
+en.DeleteData=Delete the settings, PC time history, tasks and calendar passwords too?%n%nIf you keep them, they will be back after you install the program again.
 
 [Tasks]
 Name: "autostart"; Description: "{cm:Autostart}"
@@ -120,15 +120,26 @@ begin
     RenameUninstaller();
 end;
 
+var
+  DeleteData: Boolean;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Code: Integer;
 begin
-  if (CurUninstallStep = usUninstall) and not CloseRunning() then
+  if CurUninstallStep = usUninstall then
   begin
-    SuppressibleMsgBox(CustomMessage('StillRunning'), mbError, MB_OK, IDOK);
-    Abort;
+    if not CloseRunning() then
+    begin
+      SuppressibleMsgBox(CustomMessage('StillRunning'), mbError, MB_OK, IDOK);
+      Abort;
+    end;
+    { A silent removal keeps the data. The passwords can be removed only by the program itself, while it is still here. }
+    DeleteData := DirExists(ExpandConstant('{userappdata}\status-bar')) and
+      (SuppressibleMsgBox(CustomMessage('DeleteData'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES);
+    if DeleteData then
+      Exec(ExpandConstant('{app}\status-bar.exe'), '/forget', '', SW_HIDE, ewWaitUntilTerminated, Code);
   end;
-  { A silent removal keeps the data. }
-  if (CurUninstallStep = usPostUninstall) and DirExists(ExpandConstant('{userappdata}\status-bar')) then
-    if SuppressibleMsgBox(CustomMessage('DeleteData'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES then
-      DelTree(ExpandConstant('{userappdata}\status-bar'), True, True, True);
+  if (CurUninstallStep = usPostUninstall) and DeleteData then
+    DelTree(ExpandConstant('{userappdata}\status-bar'), True, True, True);
 end;

@@ -113,6 +113,51 @@
         </DockPanel>
       </Border>
 
+      <TextBlock Style="{DynamicResource Header}" Text="Встречи"/>
+      <StackPanel x:Name="Calendars"/>
+      <Border Style="{DynamicResource CardBox}" Padding="16,12">
+        <StackPanel>
+          <DockPanel><ComboBox x:Name="CalendarService" DockPanel.Dock="Right" AutomationProperties.Name="Почта"/>
+            <StackPanel VerticalAlignment="Center" Margin="0,0,16,0"><TextBlock Text="Добавить календарь"/><TextBlock Style="{DynamicResource Hint}" Text="Календарь только читается"/></StackPanel>
+          </DockPanel>
+          <TextBox x:Name="CalendarAddress" Margin="0,10,0,0" AutomationProperties.Name="Адрес"/>
+          <TextBox x:Name="CalendarUser" Tag="Логин, обычно полный адрес почты" Margin="0,8,0,0" AutomationProperties.Name="Логин"/>
+          <Grid x:Name="CalendarPasswordBox" Margin="0,8,0,0">
+            <PasswordBox x:Name="CalendarPassword" AutomationProperties.Name="Пароль"/>
+            <TextBlock x:Name="CalendarPasswordHint" Text="Пароль" Margin="12,0" VerticalAlignment="Center" IsHitTestVisible="False" Foreground="{DynamicResource TextSecondary}"/>
+          </Grid>
+          <DockPanel Margin="0,10,0,0">
+            <Button x:Name="CalendarConnect" DockPanel.Dock="Right" Content="Подключить" VerticalAlignment="Top" Margin="16,0,0,0"/>
+            <StackPanel>
+              <TextBlock x:Name="CalendarInfo" Foreground="#F0383B" TextWrapping="Wrap" Margin="0,0,0,4" Visibility="Collapsed"/>
+              <TextBlock x:Name="CalendarHint" Style="{DynamicResource Hint}"/>
+              <TextBlock Style="{DynamicResource Hint}" Text="Пароль и ссылка хранятся в диспетчере учётных данных Windows"/>
+            </StackPanel>
+          </DockPanel>
+        </StackPanel>
+      </Border>
+      <Border Style="{DynamicResource CardBox}">
+        <DockPanel><CheckBox x:Name="MeetingRemind" DockPanel.Dock="Right" AutomationProperties.Name="Напоминать о встречах"/>
+          <StackPanel VerticalAlignment="Center" Margin="0,10,16,10"><TextBlock Text="Напоминать о встречах"/><TextBlock Style="{DynamicResource Hint}" Text="Уведомлением Windows. Щелчок по нему открывает ссылку на звонок"/></StackPanel>
+        </DockPanel>
+      </Border>
+      <Border Style="{DynamicResource CardBox}">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"><TextBox x:Name="MeetingMinutes" Width="72" MaxLength="3" AutomationProperties.Name="Напоминать за, минут"/><TextBlock Text="мин" VerticalAlignment="Center" Width="27" Margin="8,0,0,0"/></StackPanel>
+          <StackPanel VerticalAlignment="Center" Margin="0,10,16,10"><TextBlock Text="Напоминать за"/><TextBlock Style="{DynamicResource Hint}" Text="От 0 до 120 минут"/></StackPanel>
+        </DockPanel>
+      </Border>
+      <Border Style="{DynamicResource CardBox}">
+        <DockPanel><CheckBox x:Name="MeetingSound" DockPanel.Dock="Right" AutomationProperties.Name="Звук напоминания о встрече"/>
+          <StackPanel VerticalAlignment="Center" Margin="0,10,16,10"><TextBlock Text="Звук напоминания о встрече"/><TextBlock Style="{DynamicResource Hint}" Text="Вместе с уведомлением"/></StackPanel>
+        </DockPanel>
+      </Border>
+      <Border Style="{DynamicResource CardBox}">
+        <DockPanel><CheckBox x:Name="MeetingsInRing" DockPanel.Dock="Right" AutomationProperties.Name="Встречи в круге задач"/>
+          <StackPanel VerticalAlignment="Center" Margin="0,10,16,10"><TextBlock Text="Встречи в круге задач"/><TextBlock Style="{DynamicResource Hint}" Text="Часть круга зеленеет сама, когда встреча закончилась"/></StackPanel>
+        </DockPanel>
+      </Border>
+
       <TextBlock Style="{DynamicResource Header}" Text="Погода"/>
       <Border Style="{DynamicResource CardBox}">
         <DockPanel><CheckBox x:Name="ShowWeather" DockPanel.Dock="Right" AutomationProperties.Name="Показывать погоду"/><TextBlock Text="Показывать погоду" VerticalAlignment="Center"/></DockPanel>
