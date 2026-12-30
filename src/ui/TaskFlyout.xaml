@@ -1,0 +1,22 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="status-bar: задачи дня" WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True" Background="Transparent" ShowInTaskbar="False" Topmost="True"
+        SizeToContent="Height" Width="404" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display"
+        Foreground="{DynamicResource Text}">
+  <Border Margin="12" CornerRadius="8" Background="{DynamicResource Flyout}" BorderBrush="{DynamicResource FlyoutBorder}" BorderThickness="1">
+    <Border.Effect><DropShadowEffect BlurRadius="12" ShadowDepth="2" Direction="270" Opacity="0.3"/></Border.Effect>
+    <StackPanel Margin="20,16,20,16">
+      <DockPanel>
+        <Button x:Name="Plan" DockPanel.Dock="Right" Width="32" Height="32" Padding="0" Background="Transparent" BorderThickness="0" AutomationProperties.Name="План задач" ToolTip="План задач"><TextBlock Text="&#xE70F;" FontFamily="Segoe Fluent Icons" FontSize="16"/></Button>
+        <Button x:Name="Forward" DockPanel.Dock="Right" Width="32" Height="32" Padding="0" Background="Transparent" BorderThickness="0" AutomationProperties.Name="Следующий день" ToolTip="Следующий день"><TextBlock Text="&#xE76C;" FontFamily="Segoe Fluent Icons" FontSize="12"/></Button>
+        <Button x:Name="Back" DockPanel.Dock="Right" Width="32" Height="32" Padding="0" Background="Transparent" BorderThickness="0" AutomationProperties.Name="Предыдущий день" ToolTip="Предыдущий день"><TextBlock Text="&#xE76B;" FontFamily="Segoe Fluent Icons" FontSize="12"/></Button>
+        <StackPanel VerticalAlignment="Center"><TextBlock x:Name="Title" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="Count" Style="{DynamicResource Hint}" Margin="0,2,0,0"/></StackPanel>
+      </DockPanel>
+      <ScrollViewer MaxHeight="420" VerticalScrollBarVisibility="Auto" Focusable="False" Margin="-8,10,-8,0"><StackPanel x:Name="List"/></ScrollViewer>
+      <DockPanel x:Name="New" Margin="0,12,0,0">
+        <Button x:Name="Add" DockPanel.Dock="Right" Width="32" Height="32" Padding="0" Margin="8,0,0,0" AutomationProperties.Name="Добавить задачу" ToolTip="Добавить"><TextBlock Text="&#xE710;" FontFamily="Segoe Fluent Icons"/></Button>
+        <TextBox x:Name="NewUntil" DockPanel.Dock="Right" Width="68" MaxLength="5" Margin="8,0,0,0" Tag="до" AutomationProperties.Name="Сделать до"/>
+        <TextBox x:Name="NewName" MaxLength="100" Tag="Задача на этот день" AutomationProperties.Name="Новая задача"/>
+      </DockPanel>
+    </StackPanel>
+  </Border>
+</Window>
