@@ -330,6 +330,8 @@ namespace StatusBar
 
         protected T Find<T>(string name) { return (T)window.FindName(name); }
 
+        public bool IsOpen { get { return window.IsVisible; } }
+
         protected abstract void Fill();
         protected virtual void Opening() { }
 

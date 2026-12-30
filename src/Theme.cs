@@ -14,7 +14,18 @@ namespace StatusBar
     {
         const string Personalize = @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
 
-        public static bool SystemLight { get { return 1.Equals(Registry.GetValue(Personalize, "SystemUsesLightTheme", 1)); } }
+        static bool? systemLight;
+
+        // Asked several times a second, so it is read again only after Reset.
+        public static bool SystemLight
+        {
+            get
+            {
+                if (systemLight == null) systemLight = 1.Equals(Registry.GetValue(Personalize, "SystemUsesLightTheme", 1));
+                return systemLight.Value;
+            }
+        }
+        public static void Reset() { systemLight = null; }
         public static bool AppsLight { get { return 1.Equals(Registry.GetValue(Personalize, "AppsUseLightTheme", 1)); } }
 
         public static object Load(string name)

@@ -183,7 +183,7 @@ namespace StatusBar
     // The Windows event logs are the source, so the time is right even when the program was not running.
     class WorkTracker
     {
-        const int LogDays = 45, KeepDays = 400, RefreshSeconds = 60;
+        const int LogDays = 45, KeepDays = 400, RefreshSeconds = 60, LogMinutes = 10;
         const double SleepGap = 60; // a longer pause between ticks means that the PC was asleep
 
         [CollectionDataContract(Namespace = "", ItemName = "Day", KeyName = "Date", ValueName = "Seconds")]
@@ -206,6 +206,9 @@ namespace StatusBar
         DateTime lastTick = DateTime.UtcNow, refreshAt = DateTime.MinValue;
         DateTime? lockedAt;
         bool logFailed;
+        List<PcEvent> events;   // the last reading of the logs
+        DateTime eventsSince, logAt = DateTime.MinValue;
+        int logReads;           // a lock or sleep has just happened: its record can appear a little later, so the logs are read twice
         volatile bool refreshing;
 
         static string Key(DateTime day) { return day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture); }
@@ -298,6 +301,7 @@ namespace StatusBar
                 if (e.Reason == SessionSwitchReason.SessionLock || e.Reason == SessionSwitchReason.ConsoleDisconnect || e.Reason == SessionSwitchReason.RemoteDisconnect) SetLocked(true);
                 if (e.Reason == SessionSwitchReason.SessionUnlock || e.Reason == SessionSwitchReason.ConsoleConnect || e.Reason == SessionSwitchReason.RemoteConnect) SetLocked(false);
             };
+            SystemEvents.PowerModeChanged += (s, e) => { if (e.Mode == PowerModes.Resume) lock (gate) { logReads = 2; refreshAt = DateTime.MinValue; } };
         }
 
         void SetLocked(bool on)
@@ -307,6 +311,7 @@ namespace StatusBar
                 var now = DateTime.UtcNow;
                 if (on && lockedAt == null) lockedAt = now;
                 if (!on && lockedAt != null) { data.Away.Add(new Span(lockedAt.Value, now)); lockedAt = null; }
+                logReads = 2;
                 refreshAt = DateTime.MinValue;
             }
         }
@@ -319,7 +324,7 @@ namespace StatusBar
             var now = DateTime.UtcNow;
             lock (gate)
             {
-                if ((now - lastTick).TotalSeconds > SleepGap) { data.Away.Add(new Span(lastTick, now)); refreshAt = DateTime.MinValue; }
+                if ((now - lastTick).TotalSeconds > SleepGap) { data.Away.Add(new Span(lastTick, now)); logReads = 2; refreshAt = DateTime.MinValue; }
                 lastTick = now;
             }
             if (refreshing || now < refreshAt) return;
@@ -328,24 +333,41 @@ namespace StatusBar
             Task.Run(() => { try { Refresh(); } catch (Exception e) { Log.Error("Work time", e); } finally { refreshing = false; } });
         }
 
-        void Refresh()
+        // Reading takes much more time than the calculation, and nothing new appears there without a lock, sleep or restart.
+        void ReadLog()
         {
-            var since = DateTime.UtcNow.AddDays(-LogDays);
-            List<PcEvent> events;
-            try { events = PcLog.Read(since); logFailed = false; }
+            eventsSince = DateTime.UtcNow.AddDays(-LogDays);
+            try
+            {
+                events = PcLog.Read(eventsSince);
+                logFailed = false;
+                logAt = DateTime.UtcNow.AddMinutes(LogMinutes);
+            }
             catch (Exception e)
             {
                 if (!logFailed) Log.Error("Windows event log", e);
                 logFailed = true;
                 events = new List<PcEvent> { new PcEvent { Kind = PcEventKind.On, Time = appStart } };
+                logAt = DateTime.MinValue;
             }
+        }
+
+        void Refresh()
+        {
+            bool read;
+            lock (gate)
+            {
+                read = logReads > 0 || DateTime.UtcNow >= logAt;
+                if (logReads > 0) logReads--;
+            }
+            if (read) ReadLog();
             lock (gate)
             {
                 var now = DateTime.UtcNow;
                 var away = new List<Span>(data.Away);
                 if (lockedAt != null) away.Add(new Span(lockedAt.Value, now));
                 away.AddRange(data.Rests.Select(r => new Span(r.Start, r.End < now ? r.End : now)));
-                days = WorkDays.Split(WorkDays.Active(events, away, since, appStart, now), Settings.Current.RestHours, now);
+                days = WorkDays.Split(WorkDays.Active(events, away, eventsSince, appStart, now), Settings.Current.RestHours, now);
                 foreach (var day in days.Seconds)
                 {
                     double saved;

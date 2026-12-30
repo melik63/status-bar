@@ -243,7 +243,7 @@ namespace StatusBar
             plate.Child = row;
             Content = plate;
             plate.ToolTip = tip;
-            MouseEnter += (s, e) => Paint();
+            MouseEnter += (s, e) => { Paint(); ShowHint(); };
             MouseLeave += (s, e) => Paint();
             MouseLeftButtonDown += (s, e) => Paint();
             MouseLeftButtonUp += (s, e) => { Paint(); if (!BlockClicked(e)) Clicked(this); };
@@ -286,14 +286,16 @@ namespace StatusBar
             Native.SetWindowLong(handle, Native.GWL_EXSTYLE, Native.GetWindowLong(handle, Native.GWL_EXSTYLE) | Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE);
         }
 
-        // Called several times a second; does nothing when nothing changed.
-        public void Refresh(TaskbarLayout layout)
+        void ShowHint()
         {
-            Native.Rect area;
-            bool visible = layout != null && blocks.Any(b => b.Enabled) && Native.GetWindowRect(taskbar, out area) && OnScreen(area) && !Covered(area);
-            if (!visible) { Hide(); return; }
-            Native.GetWindowRect(taskbar, out area);
+            var city = Settings.Current.City;
+            string hint = (city == null ? "Город не выбран" : city.Name) + "\n" + CityClock.Now(city).ToString("D");
+            foreach (var block in blocks) if (block.Enabled && block.Hint != null) hint += "\n" + block.Hint;
+            if (!hint.Equals(tip.Content)) tip.Content = hint;
+        }
 
+        void Fill()
+        {
             bool first = true;
             foreach (var block in blocks)
             {
@@ -303,15 +305,25 @@ namespace StatusBar
                 first = false;
                 block.Update();
             }
-            var city = Settings.Current.City;
-            string hint = (city == null ? "Город не выбран" : city.Name) + "\n" + CityClock.Now(city).ToString("D");
-            foreach (var block in blocks) if (block.Enabled && block.Hint != null) hint += "\n" + block.Hint;
-            if (!hint.Equals(tip.Content)) tip.Content = hint;
+            if (IsMouseOver) ShowHint();
+        }
+
+        // Called several times a second. full: the content too, not only the place.
+        public void Refresh(TaskbarLayout layout, bool full)
+        {
+            Native.Rect area;
+            bool visible = layout != null && blocks.Any(b => b.Enabled) && Native.GetWindowRect(taskbar, out area) && OnScreen(area) && !Covered(area);
+            if (!visible) { Hide(); return; }
+            Native.GetWindowRect(taskbar, out area);
 
             double scale = Native.GetDpiForWindow(taskbar) / 96.0;
             Height = area.Height / scale;
-            plate.Measure(new Size(double.PositiveInfinity, Height));
-            Width = Math.Ceiling(plate.DesiredSize.Width);
+            if (full || !IsVisible)
+            {
+                Fill();
+                plate.Measure(new Size(double.PositiveInfinity, Height));
+                Width = Math.Ceiling(plate.DesiredSize.Width);
+            }
             int width = (int)Math.Ceiling(Width * scale);
             int? x = layout.Place(Settings.Current.Position, area.Left, width, (int)Math.Round(8 * scale));
             if (x == null) { Hide(); return; }

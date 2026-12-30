@@ -8,6 +8,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.Win32;
@@ -32,6 +33,8 @@ namespace StatusBar
         readonly Forms.NotifyIcon tray = new Forms.NotifyIcon();
         Native.WinEventProc onForeground; // kept alive for the hook
         IntPtr hook;
+        long shownSecond;
+        int shownVersion;
         Flyout flyout;
         ContextMenu menu;
         HwndSource menuOwner;
@@ -61,6 +64,7 @@ namespace StatusBar
         void Launch(EventWaitHandle signal)
         {
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly; // the drivers of the video cards would take most of the memory
             DispatcherUnhandledException += (s, e) => { Log.Error("Interface", e.Exception); e.Handled = true; };
             Resources.MergedDictionaries.Add((ResourceDictionary)Theme.Load("Styles.xaml"));
             using (var stream = Resource("status-bar.ico")) Icon = BitmapFrame.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
@@ -111,19 +115,41 @@ namespace StatusBar
                 PlanWindow.ClockChanged();
                 SettingsWindow.ClockChanged();
             };
-            Settings.Changed += Refresh;
+            Settings.Changed += () => Refresh(true);
             SystemEvents.UserPreferenceChanged += (s, e) => { if (e.Category == UserPreferenceCategory.General) Dispatcher.BeginInvoke((Action)ApplyTheme); };
             ApplyTheme();
             watcher.Start();
-            onForeground = (h, ev, w, o, c, t, ms) => { foreach (var bar in bars.Values) bar.KeepAbove(); };
+            onForeground = (h, ev, w, o, c, t, ms) => { watcher.Hurry(); foreach (var bar in bars.Values) bar.KeepAbove(); };
             hook = Native.SetWinEventHook(3, 3, IntPtr.Zero, onForeground, 0, 0, 0); // EVENT_SYSTEM_FOREGROUND
-            timer.Tick += (s, e) => { work.Update(); rest.Update(); tasks.Update(); Meetings.Update(); weather.Update(); Refresh(); flyout.Update(); taskFlyout.Update(); };
+            timer.Tick += (s, e) => Tick();
             timer.Start();
             new Thread(() => { while (signal.WaitOne()) Dispatcher.BeginInvoke((Action)SettingsWindow.Open); }) { IsBackground = true }.Start();
 
             SessionEnding += (s, e) => work.Close();
             Exit += (s, e) => { work.Close(); Native.UnhookWinEvent(hook); tray.Visible = false; tray.Dispose(); };
             Run();
+        }
+
+        // The place of the bar is checked on every tick, its content once a second or while the user is looking at it.
+        void Tick()
+        {
+            long second = DateTime.UtcNow.Ticks / TimeSpan.TicksPerSecond;
+            int version = tasks.Version + Meetings.Version;
+            bool full = second != shownSecond || version != shownVersion || flyout.IsOpen || taskFlyout.IsOpen || bars.Values.Any(b => b.IsMouseOver);
+            if (full)
+            {
+                shownSecond = second;
+                shownVersion = version;
+                work.Update();
+                rest.Update();
+                tasks.Update();
+                Meetings.Update();
+                weather.Update();
+            }
+            Refresh(full);
+            if (!full) return;
+            flyout.Update();
+            taskFlyout.Update();
         }
 
         void Notify(Meeting meeting)
@@ -166,6 +192,7 @@ namespace StatusBar
 
         void ApplyTheme()
         {
+            Theme.Reset();
             Theme.Apply(menu, Theme.SystemLight);
             flyout.ApplyTheme();
             taskFlyout.ApplyTheme();
@@ -174,7 +201,7 @@ namespace StatusBar
             foreach (var bar in bars.Values) bar.ApplyTheme();
         }
 
-        void Refresh()
+        void Refresh(bool full)
         {
             var wanted = Native.Taskbars();
             if (!Settings.Current.AllMonitors) wanted = wanted.Take(1).ToList();
@@ -193,7 +220,7 @@ namespace StatusBar
                     bar.TasksClicked += b => taskFlyout.Toggle(b.Bounds.Left - 12);
                     bar.MenuRequested += b => ShowMenu();
                 }
-                bar.Refresh(watcher.Get(taskbar));
+                bar.Refresh(watcher.Get(taskbar), full);
             }
         }
     }
